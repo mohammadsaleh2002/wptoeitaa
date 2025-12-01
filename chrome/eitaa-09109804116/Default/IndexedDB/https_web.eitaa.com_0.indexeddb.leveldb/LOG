@@ -1,3 +1,7 @@
-2025/11/30-19:26:45.739 2b86c Reusing MANIFEST /home/mohammad-saleh/Desktop/RASAWEB/wp to eitaa/chrome/eitaa-09109804116/Default/IndexedDB/https_web.eitaa.com_0.indexeddb.leveldb/MANIFEST-000001
-2025/11/30-19:26:45.740 2b86c Recovering log #3
-2025/11/30-19:26:45.803 2b86c Reusing old log /home/mohammad-saleh/Desktop/RASAWEB/wp to eitaa/chrome/eitaa-09109804116/Default/IndexedDB/https_web.eitaa.com_0.indexeddb.leveldb/000003.log 
+2025/12/01-16:36:16.532 10d9f Reusing MANIFEST /home/mohammad-saleh/Desktop/RASAWEB/wp to eitaa/wptoeitaa/chrome/eitaa-09109804116/Default/IndexedDB/https_web.eitaa.com_0.indexeddb.leveldb/MANIFEST-000001
+2025/12/01-16:36:16.533 10d9f Recovering log #3
+2025/12/01-16:36:16.567 10d9f Level-0 table #3: started
+2025/12/01-16:36:16.583 10d9f Level-0 table #3: 996873 bytes OK
+2025/12/01-16:36:16.584 10d9f Recovering log #4
+2025/12/01-16:36:16.585 10d9f Reusing old log /home/mohammad-saleh/Desktop/RASAWEB/wp to eitaa/wptoeitaa/chrome/eitaa-09109804116/Default/IndexedDB/https_web.eitaa.com_0.indexeddb.leveldb/000004.log 
+2025/12/01-16:36:16.590 10d9f Delete type=0 #3

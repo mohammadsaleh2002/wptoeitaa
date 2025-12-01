@@ -8,10 +8,10 @@ from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.action_chains import ActionChains
 from webdriver_manager.chrome import ChromeDriverManager
 
 # --- Selectors Dictionary (XPath) ---
+# اصلاح کوتیشن‌های جا افتاده
 SELECTORS = {
     'folder_tab': "//div[contains(@class, 'menu-horizontal-div-item')][.//span[contains(normalize-space(.), '{}')]]",
     'chat_list_items': "//li[contains(@class,'chatlist-chat')]",
@@ -48,6 +48,7 @@ class Bot:
         """پیام را به تمام چت‌های پوشه ارسال می‌کند."""
         print(f"🔄 Opening folder: {folder_name}")
 
+        # 1. باز کردن پوشه
         try:
             folder_xpath = SELECTORS['folder_tab'].format(folder_name)
             folder_el = self.wait.until(EC.element_to_be_clickable((By.XPATH, folder_xpath)))
@@ -58,6 +59,7 @@ class Bot:
             print(f"❌ Error finding folder '{folder_name}': {e}")
             return
 
+        # 2. شمارش اولیه چت‌ها
         try:
             initial_chats = self.driver.find_elements(By.XPATH, SELECTORS['chat_list_items'])
             count = len(initial_chats)
@@ -66,27 +68,44 @@ class Bot:
             print("❌ No chats found.")
             return
 
+        # 3. حلقه روی چت‌ها
         for i in range(count):
             try:
+                # --- بخش اصلاح شده برای اسکرول ---
+                # رفرش لیست برای جلوگیری از ارور Stale
                 current_chats = self.driver.find_elements(By.XPATH, SELECTORS['chat_list_items'])
+
+                # بررسی اینکه آیا به انتهای لیست لود شده رسیدیم؟
                 if i >= len(current_chats):
-                    print("⚠️ Index out of range, stopping loop.")
-                    break
+                    # کمی اسکرول کلی انجام بده تا چت‌های جدید لود شوند
+                    self.driver.execute_script("document.querySelector('.chatlist-parts').scrollBy(0, 50)")
+                    time.sleep(1)
+                    current_chats = self.driver.find_elements(By.XPATH, SELECTORS['chat_list_items'])
+                    if i >= len(current_chats):
+                        print("⚠️ Index out of range even after scroll, stopping loop.")
+                        break
 
                 chat_el = current_chats[i]
-                self.driver.execute_script("arguments[0].scrollIntoView({behavior: 'smooth', block: 'center'});", chat_el)
-                time.sleep(1)
 
+                # اسکرول کردن چت به وسط صفحه (بسیار مهم برای چت‌های پایین لیست)
+                self.driver.execute_script("arguments[0].scrollIntoView({behavior: 'auto', block: 'center'});", chat_el)
+                time.sleep(0.5)
+
+                # گرفتن نام چت
                 try:
-                    chat_title = chat_el.find_element(By.XPATH, SELECTORS['chat_title']).text
+                    chat_title_text = chat_el.find_element(By.XPATH, SELECTORS['chat_title']).text
                 except:
-                    chat_title = f"Chat #{i+1}"
+                    chat_title_text = f"Chat #{i+1}"
 
-                print(f"👉 Processing {i+1}/{count}: {chat_title}")
+                print(f"👉 Processing {i+1}/{count}: {chat_title_text}")
 
+                # کلیک استاندارد (طبق خواسته شما بدون JS Click)
                 chat_el.click()
+
+                # صبر برای لود شدن صفحه چت سمت چپ
                 input_box = self.wait.until(EC.presence_of_element_located((By.XPATH, SELECTORS['input_box'])))
 
+                # بستن پیام پین شده
                 try:
                     close_pin = self.driver.find_element(By.XPATH, SELECTORS['close_pin_btn'])
                     close_pin.click()
@@ -94,7 +113,7 @@ class Bot:
                 except:
                     pass
 
-                # --- تغییرات اصلی اینجاست ---
+                # --- ارسال پیام (منطق چند خطی شما) ---
                 input_box.click()
                 input_box.clear()
 
@@ -110,22 +129,31 @@ class Bot:
                 input_box.send_keys(link)
                 time.sleep(0.2)
 
-                # 4. خط بعد (Shift+Enter) - اضافه شده
+                # 4. خط بعد (Shift+Enter)
                 input_box.send_keys(Keys.SHIFT, Keys.ENTER)
                 time.sleep(0.2)
 
-                # 5. نوشتن شماره تلفن - اضافه شده
-                input_box.send_keys("تبلیغات و بازاریابی اینترنتی  شماره تماس:09911004472")
+                # 5. نوشتن شماره تلفن
+                input_box.send_keys("تبلیغات و بازاریابی اینترنتی شماره تماس : 09124438174 ")
                 time.sleep(0.5)
 
                 # 6. زدن دکمه اینتر برای ارسال نهایی
                 input_box.send_keys(Keys.ENTER)
 
-                print(f"   ✅ Sent to: {chat_title}")
+                print(f"   ✅ Sent to: {chat_title_text}")
+
+                # تاخیر تصادفی
                 time.sleep(random.uniform(2, 4))
 
             except Exception as e:
-                pass
+                print(f"⚠️ Error processing chat {i}: {e}")
+                # تلاش مجدد برای کلیک در صورت بروز خطا
+                try:
+                    time.sleep(1)
+                    current_chats[i].click()
+                except:
+                    pass
+                continue
 
         print(f"\n✅ Finished cycle for folder '{folder_name}'.")
 
@@ -142,7 +170,8 @@ class Bot:
 
         processed_count = 0
 
-        if not {'title', 'link', 'status'}.issubset(set(fieldnames)):
+        # بررسی هدرهای CSV
+        if not fieldnames or not {'title', 'link', 'status'}.issubset(set(fieldnames)):
             print("❌ CSV Headers missing. Required: title, link, status")
             return
 
@@ -150,7 +179,6 @@ class Bot:
 
         for index, row in enumerate(rows):
             if row['status'].strip().lower() != 'sent':
-
                 title = row['title'].strip()
                 link = row['link'].strip()
 
@@ -158,9 +186,11 @@ class Bot:
 
                 self.send_to_folder(folder_name, title, link)
 
+                # آپدیت وضعیت به sent
                 rows[index]['status'] = 'sent'
                 processed_count += 1
 
+                # ذخیره در فایل CSV
                 with open(csv_path, 'w', encoding='utf-8-sig', newline='') as f:
                     writer = csv.DictWriter(f, fieldnames=fieldnames)
                     writer.writeheader()
@@ -179,6 +209,7 @@ if __name__ == "__main__":
     PHONE = "09109804116"
     CSV_FILE = "articles.csv"
 
+    # ساخت فایل نمونه اگر وجود نداشت
     if not os.path.exists(CSV_FILE):
         with open(CSV_FILE, 'w', encoding='utf-8-sig', newline='') as f:
             writer = csv.writer(f)
@@ -195,3 +226,5 @@ if __name__ == "__main__":
 
     bot = Bot(driver)
     bot.broadcast_from_csv(FOLDER_NAME, CSV_FILE)
+
+    driver.quit()

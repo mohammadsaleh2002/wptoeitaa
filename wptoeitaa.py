@@ -10,15 +10,15 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from webdriver_manager.chrome import ChromeDriverManager
 
-# --- Selectors Dictionary (XPath) ---
-# اصلاح کوتیشن‌های جا افتاده
+# --- Selectors ---
 SELECTORS = {
     'folder_tab': "//div[contains(@class, 'menu-horizontal-div-item')][.//span[contains(normalize-space(.), '{}')]]",
     'chat_list_items': "//li[contains(@class,'chatlist-chat')]",
     'chat_title': ".//span[contains(@class, 'peer-title')]",
     'close_pin_btn': "//div[@id='TopicListHeader']//button[@title='Close']",
     'input_box': "//div[@contenteditable='true' and contains(@class, 'input-message-input') and not(contains(@class, 'fake'))]",
-    'send_btn': "//button[contains(@class, 'btn-send')]",
+    # کانتینر اسکرول
+    'chat_container_css': ".chatlist-parts",
 }
 
 # --- Driver Settings ---
@@ -38,14 +38,16 @@ def get_driver(profile_path=None):
     driver.implicitly_wait(5)
     return driver
 
-# --- Main Bot Class ---
 class Bot:
     def __init__(self, driver: webdriver.Chrome):
         self.driver = driver
         self.wait = WebDriverWait(self.driver, 15)
 
     def send_to_folder(self, folder_name: str, title: str, link: str):
-        """پیام را به تمام چت‌های پوشه ارسال می‌کند."""
+        """
+        ارسال پیام با متد رهگیری نام‌ها (بدون وابستگی به ایندکس)
+        تضمین می‌کند همه چت‌ها پردازش شوند.
+        """
         print(f"🔄 Opening folder: {folder_name}")
 
         # 1. باز کردن پوشه
@@ -56,110 +58,114 @@ class Bot:
             print(f"📂 Folder '{folder_name}' selected.")
             time.sleep(3)
         except Exception as e:
-            print(f"❌ Error finding folder '{folder_name}': {e}")
+            print(f"❌ Error finding folder: {e}")
             return
 
-        # 2. شمارش اولیه چت‌ها
-        try:
-            initial_chats = self.driver.find_elements(By.XPATH, SELECTORS['chat_list_items'])
-            count = len(initial_chats)
-            print(f"✅ Found {count} chats in this folder.")
-        except:
-            print("❌ No chats found.")
-            return
+        # 2. متغیرهای کنترلی
+        processed_chats = set()  # لیست چت‌هایی که انجام شده
+        consecutive_scrolls_no_new_chat = 0 # شمارنده برای پایان کار
+        MAX_SCROLL_ATTEMPTS = 15 # اگر ۱۵ بار اسکرول کرد و چت جدید ندید، تمام میکند
 
-        # 3. حلقه روی چت‌ها
-        for i in range(count):
+        print("🚀 Starting Smart Broadcast Loop...")
+
+        while True:
+            # الف) پیدا کردن المنت‌های چت که الان در صفحه دیده می‌شوند
             try:
-                # --- بخش اصلاح شده برای اسکرول ---
-                # رفرش لیست برای جلوگیری از ارور Stale
-                current_chats = self.driver.find_elements(By.XPATH, SELECTORS['chat_list_items'])
+                visible_chats = self.driver.find_elements(By.XPATH, SELECTORS['chat_list_items'])
+            except:
+                visible_chats = []
 
-                # بررسی اینکه آیا به انتهای لیست لود شده رسیدیم؟
-                if i >= len(current_chats):
-                    # کمی اسکرول کلی انجام بده تا چت‌های جدید لود شوند
-                    self.driver.execute_script("document.querySelector('.chatlist-parts').scrollBy(0, 50)")
-                    time.sleep(1)
-                    current_chats = self.driver.find_elements(By.XPATH, SELECTORS['chat_list_items'])
-                    if i >= len(current_chats):
-                        print("⚠️ Index out of range even after scroll, stopping loop.")
-                        break
+            target_chat_element = None
+            target_chat_name = ""
 
-                chat_el = current_chats[i]
-
-                # اسکرول کردن چت به وسط صفحه (بسیار مهم برای چت‌های پایین لیست)
-                self.driver.execute_script("arguments[0].scrollIntoView({behavior: 'auto', block: 'center'});", chat_el)
-                time.sleep(0.5)
-
-                # گرفتن نام چت
+            # ب) بررسی چت‌های موجود: آیا چتی هست که قبلا نفرستاده باشیم؟
+            for chat_el in visible_chats:
                 try:
-                    chat_title_text = chat_el.find_element(By.XPATH, SELECTORS['chat_title']).text
+                    name = chat_el.find_element(By.XPATH, SELECTORS['chat_title']).text
+                    if name not in processed_chats:
+                        target_chat_element = chat_el
+                        target_chat_name = name
+                        break # اولین چت جدید را پیدا کردیم، کافیست
                 except:
-                    chat_title_text = f"Chat #{i+1}"
+                    continue
 
-                print(f"👉 Processing {i+1}/{count}: {chat_title_text}")
+            # ج) تصمیم گیری: ارسال یا اسکرول؟
+            if target_chat_element:
+                # --- سناریوی ۱: چت جدید پیدا شد ---
+                print(f"👉 Found new chat: {target_chat_name}")
 
-                # کلیک استاندارد (طبق خواسته شما بدون JS Click)
-                chat_el.click()
+                # ریست کردن شمارنده اسکرول چون چت جدید پیدا کردیم
+                consecutive_scrolls_no_new_chat = 0
 
-                # صبر برای لود شدن صفحه چت سمت چپ
-                input_box = self.wait.until(EC.presence_of_element_located((By.XPATH, SELECTORS['input_box'])))
-
-                # بستن پیام پین شده
                 try:
-                    close_pin = self.driver.find_element(By.XPATH, SELECTORS['close_pin_btn'])
-                    close_pin.click()
+                    # اسکرول به خود المنت برای کلیک
+                    self.driver.execute_script("arguments[0].scrollIntoView({behavior: 'auto', block: 'center'});", target_chat_element)
                     time.sleep(0.5)
-                except:
-                    pass
 
-                # --- ارسال پیام (منطق چند خطی شما) ---
-                input_box.click()
-                input_box.clear()
+                    target_chat_element.click()
 
-                # 1. نوشتن تیتر
-                input_box.send_keys(title)
-                time.sleep(0.2)
+                    # پروسه ارسال پیام
+                    self._send_message_logic(title, link)
 
-                # 2. خط بعد (Shift+Enter)
-                input_box.send_keys(Keys.SHIFT, Keys.ENTER)
-                time.sleep(0.2)
+                    print(f"   ✅ Sent to: {target_chat_name}")
 
-                # 3. نوشتن لینک
-                input_box.send_keys(link)
-                time.sleep(0.2)
+                    # اضافه کردن به لیست انجام شده‌ها
+                    processed_chats.add(target_chat_name)
 
-                # 4. خط بعد (Shift+Enter)
-                input_box.send_keys(Keys.SHIFT, Keys.ENTER)
-                time.sleep(0.2)
+                    # تاخیر برای جلوگیری از بلاک شدن
+                    time.sleep(random.uniform(2, 4))
 
-                # 5. نوشتن شماره تلفن
-                input_box.send_keys("تبلیغات و بازاریابی اینترنتی شماره تماس : 09124438174 ")
-                time.sleep(0.5)
+                except Exception as e:
+                    print(f"⚠️ Error sending to {target_chat_name}: {e}")
+                    # اگر ارور داد هم به لیست اضافه میکنیم که دوباره گیر نکند (یا میتوانید نکنید)
+                    processed_chats.add(target_chat_name)
 
-                # 6. زدن دکمه اینتر برای ارسال نهایی
-                input_box.send_keys(Keys.ENTER)
+            else:
+                # --- سناریوی ۲: همه چت‌های این صفحه قبلا انجام شده‌اند ---
+                # پس باید اسکرول کنیم پایین
+                print(f"🔄 All visible chats processed. Scrolling down... ({consecutive_scrolls_no_new_chat}/{MAX_SCROLL_ATTEMPTS})")
 
-                print(f"   ✅ Sent to: {chat_title_text}")
-
-                # تاخیر تصادفی
-                time.sleep(random.uniform(2, 4))
-
-            except Exception as e:
-                print(f"⚠️ Error processing chat {i}: {e}")
-                # تلاش مجدد برای کلیک در صورت بروز خطا
                 try:
-                    time.sleep(1)
-                    current_chats[i].click()
+                    container = self.driver.find_element(By.CSS_SELECTOR, SELECTORS['chat_container_css'])
+                    # اسکرول به اندازه ارتفاع کانتینر (یک صفحه پایین‌تر)
+                    self.driver.execute_script("arguments[0].scrollTop += 300;", container)
                 except:
-                    pass
-                continue
+                    self.driver.execute_script("window.scrollBy(0, 300)")
 
-        print(f"\n✅ Finished cycle for folder '{folder_name}'.")
+                time.sleep(2) # صبر برای لود شدن چت‌های جدید
+                consecutive_scrolls_no_new_chat += 1
+
+                # شرط پایان: اگر زیاد اسکرول کردیم و چیز جدیدی نیامد
+                if consecutive_scrolls_no_new_chat >= MAX_SCROLL_ATTEMPTS:
+                    print("✅ End of chat list reached.")
+                    break
+
+        print(f"\n🎉 Finished folder '{folder_name}'. Total unique chats processed: {len(processed_chats)}")
+
+    def _send_message_logic(self, title, link):
+        """تابع کمکی برای تایپ و ارسال پیام"""
+        input_box = self.wait.until(EC.presence_of_element_located((By.XPATH, SELECTORS['input_box'])))
+
+        try:
+            close_pin = self.driver.find_element(By.XPATH, SELECTORS['close_pin_btn'])
+            close_pin.click()
+            time.sleep(0.2)
+        except: pass
+
+        input_box.click()
+        input_box.clear()
+
+        input_box.send_keys(title)
+        input_box.send_keys(Keys.SHIFT, Keys.ENTER)
+        input_box.send_keys(link)
+        input_box.send_keys(Keys.SHIFT, Keys.ENTER)
+        input_box.send_keys("تبلیغات و بازاریابی اینترنتی شماره تماس : 09124438174 ")
+        time.sleep(0.5)
+        input_box.send_keys(Keys.ENTER)
 
     def broadcast_from_csv(self, folder_name: str, csv_path: str):
         if not os.path.exists(csv_path):
-            print(f"❌ Error: CSV file not found at {csv_path}")
+            print(f"❌ CSV not found: {csv_path}")
             return
 
         rows = []
@@ -170,12 +176,9 @@ class Bot:
 
         processed_count = 0
 
-        # بررسی هدرهای CSV
         if not fieldnames or not {'title', 'link', 'status'}.issubset(set(fieldnames)):
-            print("❌ CSV Headers missing. Required: title, link, status")
+            print("❌ CSV Headers missing.")
             return
-
-        print(f"📊 Total rows in CSV: {len(rows)}")
 
         for index, row in enumerate(rows):
             if row['status'].strip().lower() != 'sent':
@@ -183,25 +186,20 @@ class Bot:
                 link = row['link'].strip()
 
                 print(f"\n🚀 [Article {index+1}] Starting broadcast: {title}")
-
                 self.send_to_folder(folder_name, title, link)
 
-                # آپدیت وضعیت به sent
                 rows[index]['status'] = 'sent'
                 processed_count += 1
 
-                # ذخیره در فایل CSV
                 with open(csv_path, 'w', encoding='utf-8-sig', newline='') as f:
                     writer = csv.DictWriter(f, fieldnames=fieldnames)
                     writer.writeheader()
                     writer.writerows(rows)
 
-                print(f"💾 CSV Saved. Waiting 10s before next article...")
+                print(f"💾 CSV Saved. Waiting 10s...")
                 time.sleep(10)
-            else:
-                pass
 
-        print(f"\n🎉 All pending articles processed. Total sent: {processed_count}")
+        print(f"\n🎉 Done. Sent: {processed_count}")
 
 # --- Execution ---
 if __name__ == "__main__":
@@ -209,22 +207,24 @@ if __name__ == "__main__":
     PHONE = "09109804116"
     CSV_FILE = "articles.csv"
 
-    # ساخت فایل نمونه اگر وجود نداشت
     if not os.path.exists(CSV_FILE):
         with open(CSV_FILE, 'w', encoding='utf-8-sig', newline='') as f:
             writer = csv.writer(f)
             writer.writerow(['title', 'link', 'status'])
-            writer.writerow(['آموزش پایتون مقدماتی', 'https://example.com/python', 'pending'])
-            writer.writerow(['اخبار تکنولوژی امروز', 'https://example.com/news', 'pending'])
-        print("⚠️ Sample CSV created.")
+            writer.writerow(['تست', 'https://test.com', 'pending'])
 
     driver = get_driver(f"eitaa-{PHONE}")
     driver.get("https://web.eitaa.com/")
 
-    print("⏳ Waiting 15s for login...")
-    time.sleep(15)
+    print("⏳ Waiting 20s for login...")
+    time.sleep(20)
 
-    bot = Bot(driver)
-    bot.broadcast_from_csv(FOLDER_NAME, CSV_FILE)
-
-    driver.quit()
+    try:
+        bot = Bot(driver)
+        bot.broadcast_from_csv(FOLDER_NAME, CSV_FILE)
+    except KeyboardInterrupt:
+        print("🛑 Stopped.")
+    except Exception as e:
+        print(f"❌ Error: {e}")
+    finally:
+        driver.quit()

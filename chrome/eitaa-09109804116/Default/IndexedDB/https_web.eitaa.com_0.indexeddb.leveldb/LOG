@@ -1,7 +1,12 @@
-2025/12/01-16:36:16.532 10d9f Reusing MANIFEST /home/mohammad-saleh/Desktop/RASAWEB/wp to eitaa/wptoeitaa/chrome/eitaa-09109804116/Default/IndexedDB/https_web.eitaa.com_0.indexeddb.leveldb/MANIFEST-000001
-2025/12/01-16:36:16.533 10d9f Recovering log #3
-2025/12/01-16:36:16.567 10d9f Level-0 table #3: started
-2025/12/01-16:36:16.583 10d9f Level-0 table #3: 996873 bytes OK
-2025/12/01-16:36:16.584 10d9f Recovering log #4
-2025/12/01-16:36:16.585 10d9f Reusing old log /home/mohammad-saleh/Desktop/RASAWEB/wp to eitaa/wptoeitaa/chrome/eitaa-09109804116/Default/IndexedDB/https_web.eitaa.com_0.indexeddb.leveldb/000004.log 
-2025/12/01-16:36:16.590 10d9f Delete type=0 #3
+2025/12/01-17:38:42.412 1ed2a Reusing MANIFEST /home/mohammad-saleh/Desktop/RASAWEB/wp to eitaa/wptoeitaa/chrome/eitaa-09109804116/Default/IndexedDB/https_web.eitaa.com_0.indexeddb.leveldb/MANIFEST-000001
+2025/12/01-17:38:42.413 1ed2a Recovering log #6
+2025/12/01-17:38:42.430 1ed2a Reusing old log /home/mohammad-saleh/Desktop/RASAWEB/wp to eitaa/wptoeitaa/chrome/eitaa-09109804116/Default/IndexedDB/https_web.eitaa.com_0.indexeddb.leveldb/000006.log 
+2025/12/01-17:39:24.718 1ed2b Level-0 table #11: started
+2025/12/01-17:39:24.728 1ed2b Level-0 table #11: 728099 bytes OK
+2025/12/01-17:39:24.731 1ed2b Delete type=0 #6
+2025/12/01-17:39:44.709 1ed2a Compacting 1@0 + 1@1 files
+2025/12/01-17:39:44.719 1ed2a Generated table #12@0: 290 keys, 31908 bytes
+2025/12/01-17:39:44.719 1ed2a Compacted 1@0 + 1@1 files => 31908 bytes
+2025/12/01-17:39:44.723 1ed2a compacted to: files[ 0 1 0 0 0 0 0 ]
+2025/12/01-17:39:44.723 1ed2a Delete type=2 #8
+2025/12/01-17:39:44.723 1ed2a Delete type=2 #11
